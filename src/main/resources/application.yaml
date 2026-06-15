@@ -1,0 +1,137 @@
+server:
+  port: ${NEW_SECURITY_GATEWAY_PORT}
+
+# Database Configuration
+spring:
+  http:
+    codec:
+      max-in-memory-size: ${CODEC_MAX_IN_MEMORY_SIZE:10MB}
+
+  r2dbc:
+    url: ${SPRING_DATASOURCE_URL_GATEWAY}
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
+    properties:
+      dialect: ${R2DBC_HIBERNATE_DIALECT}
+  data:
+    r2dbc:
+    properties:
+      repositories:
+        enabled: true
+
+    # Redis Configuration
+    redis:
+      host: ${REDIS_HOST}
+      port: ${REDIS_PORT}
+
+  # Application Configuration
+  application:
+    name: IMPROVED-SECURITY-GATEWAY
+
+  webflux:
+    base-path: /${PREFIX}/${version}
+    multipart:
+      max-in-memory-size: ${MULTIPART_MAX_IN_MEMORY_SIZE:10MB}
+      max-disk-usage-per-part: ${MULTIPART_MAX_DISK_USAGE_PER_PART:50MB}
+
+  key: ${ENCRYPTION_KEY}
+
+  cloud:
+    loadbalancer:
+      cache:
+        enabled: true
+        ttl: 30s
+        capacity: 256
+
+    gateway:
+      server:
+        webflux:
+          routes:
+
+            # BIDDER SERVICE
+            - id: BIDDER-SERVICE
+              uri: lb://BIDDER-SERVICE
+              predicates:
+                - Path=/bidder/**
+
+            #DOCUMENT SERVICE
+            - id: DOCUMENT-SERVICE
+              uri: lb://DOCUMENT-SERVICE
+              predicates:
+                - Path=/document/**
+
+            #DEPARTMENT SERVICE
+            - id: DEPARTMENT-SERVICE
+              uri: lb://DEPARTMENT-SERVICE
+              predicates:
+                - Path=/department/**
+
+            #MASTER SERVICE
+            - id: MASTER-SERVICE
+              uri: lb://MASTER-SERVICE
+              predicates:
+                - Path=/master/**
+
+            #NESL Document Fetch SERVICE
+            - id: DOCUMENT-FETCH-SERVICE
+              uri: lb://DOCUMENT-FETCH-SERVICE
+              predicates:
+                - Path=/fetch-document/**
+
+          discovery:
+            locator:
+              enabled: true
+              lower-case-service-id: true
+
+eureka:
+  instance:
+    hostname: IMPROVED-SECURITY-GATEWAY
+    instance-id: ${spring.application.name}:${server.port}
+    prefer-ip-address: true
+  client:
+    register-with-eureka: true
+    fetch-registry: true
+    service-url:
+      defaultZone: http://naming-server:8761/eureka
+
+logging:
+  pattern:
+    level: "%5p [%X{traceId:-N/A},%X{spanId:-N/A}]"
+  level:
+    root: ${LOG_ROOT:INFO}
+    org.springframework.cloud.gateway: ${LOG_GATEWAY:INFO}
+    reactor.netty: ${LOG_NETTY:INFO}
+    com.recruitment.Security.Gateway.filter: ${LOG_FILTER:INFO}
+    com.recruitment.Security.Gateway.util: ${LOG_UTIL:INFO}
+    org.springframework.data.redis: ${LOG_REDIS:INFO}
+
+management:
+  tracing:
+    sampling:
+      probability: 1.0
+  zipkin:
+    tracing:
+      endpoint: http://zipkin:9411/api/v2/spans
+  endpoints:
+    web:
+      exposure:
+        include: "*"
+
+# CORS Allowed Origins
+cors:
+  allowed-origins: ${CORS_ALLOWED_ORIGINS}
+
+# Public Endpoints
+security:
+  gateway:
+    prefix: ${PREFIX}
+    version: ${VERSION}
+    public-prefixes-base: ${PUBLIC_PREFIXES_BASE}
+
+# Service Related Error Messages
+service:
+  error-messages:
+    BIDDER-SERVICE: ${SERVICE_ERROR_MESSAGES_BIDDER_SERVICE}
+    DOCUMENT_SERVICE: ${SERVICE_ERROR_MESSAGES_DOCUMENT_SERVICE}
+    DEPARTMENT_SERVICE: ${SERVICE_ERROR_MESSAGES_DEPARTMENT_SERVICE}
+    MASTER_SERVICE: ${SERVICE_ERROR_MESSAGES_MASTER_SERVICE}
